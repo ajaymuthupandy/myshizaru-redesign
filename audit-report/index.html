@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shizaru Site Audit</title>
+<meta name="description" content="UI/UX audit of the Shizaru Next.js site: alignment, spacing, imagery, congestion, mobile, accessibility, and the media optimization applied for Vercel.">
+<style>
+  :root {
+    --bg: #f8f5ef;
+    --surface: #ffffff;
+    --ink: #17150f;
+    --muted: #6a6355;
+    --line: #e4ddcf;
+    --accent: #7a5f2c;
+    --sand: #e0c28a;
+    --crit: #b42318;
+    --high: #c2410c;
+    --med: #a16207;
+    --low: #4b5563;
+    --ok: #2f7d4f;
+    --chip: #f1ebdf;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141310; --surface: #1d1b17; --ink: #f2ede3; --muted: #a59d8d;
+      --line: #34302a; --accent: #e0c28a; --chip: #2a2620;
+      --crit: #f97066; --high: #fb923c; --med: #facc15; --low: #9ca3af; --ok: #6ee7a0;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #141310; --surface: #1d1b17; --ink: #f2ede3; --muted: #a59d8d;
+    --line: #34302a; --accent: #e0c28a; --chip: #2a2620;
+    --crit: #f97066; --high: #fb923c; --med: #facc15; --low: #9ca3af; --ok: #6ee7a0;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  .page { max-width: 1080px; margin: 0 auto; padding: 48px 16px 96px; }
+  header.top { border-bottom: 1px solid var(--line); padding-bottom: 28px; margin-bottom: 36px; }
+  .eyebrow { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.1; margin: 10px 0 14px; letter-spacing: -.02em; }
+  h2 { font-size: 24px; margin: 56px 0 6px; letter-spacing: -.01em; }
+  h2 + .lede { margin-top: 0; }
+  h3 { font-size: 17px; margin: 0; line-height: 1.35; }
+  p { margin: 0 0 12px; }
+  .lede { color: var(--muted); max-width: 68ch; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 14px; }
+  code { font: 13px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--chip); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 28px 0 0; }
+  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .stat b { display: block; font-size: 28px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 13px; color: var(--muted); }
+  .stat.crit b { color: var(--crit); } .stat.high b { color: var(--high); }
+  .stat.med b { color: var(--med); } .stat.low b { color: var(--low); } .stat.ok b { color: var(--ok); }
+
+  .callout { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; padding: 18px 20px; margin: 20px 0; }
+  .callout ol { margin: 6px 0 0; padding-left: 20px; }
+  .callout li { margin: 4px 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--chip); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  .table-wrap { overflow-x: auto; margin: 16px 0; border-radius: 10px; }
+
+  .filters { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 0; display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--line); margin-top: 24px; }
+  .filters button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+  .finding { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin: 14px 0; display: grid; gap: 10px; }
+  .finding.has-img { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .finding .body > * + * { margin-top: 8px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .id { font: 600 12px ui-monospace, Consolas, monospace; color: var(--muted); }
+  .sev { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+  .sev.critical { color: var(--crit); } .sev.high { color: var(--high); } .sev.medium { color: var(--med); } .sev.low { color: var(--low); }
+  .where { font-size: 13px; color: var(--muted); }
+  .fix { font-size: 14px; border-top: 1px dashed var(--line); padding-top: 8px; }
+  .fix b { color: var(--accent); }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); background: var(--chip); }
+  figcaption { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .finding.hidden { display: none; }
+
+  .done { color: var(--ok); font-weight: 600; }
+  footer.end { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 760px) {
+    .page { padding-top: 28px; }
+    .finding.has-img { grid-template-columns: 1fr; }
+    h2 { margin-top: 44px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="top">
+  <div class="eyebrow">UI / UX audit · myshizaru (Next.js 16)</div>
+  <h1>Shizaru website audit</h1>
+  <p class="lede">A page-by-page review of the rebuilt Shizaru site covering alignment, spacing, crowded layouts, images that don't fit, mobile behaviour, accessibility and SEO basics. The media was also re-encoded so the Vercel deployment stays small.</p>
+  <div class="meta">
+    <span>Audited 17 Oct 2026</span>
+    <span>9 routes × desktop 1440px + mobile 390px</span>
+    <span>Production build (<code>next build</code> + <code>next start</code>)</span>
+    <span>Tool: Vercel Labs agent-browser (Chrome/CDP)</span>
+  </div>
+  <div class="stats">
+    <div class="stat high"><b>9</b><span>High</span></div>
+    <div class="stat med"><b>19</b><span>Medium</span></div>
+    <div class="stat low"><b>9</b><span>Low</span></div>
+    <div class="stat ok"><b>9.6 → 3.7 MB</b><span>public/ folder after optimization</span></div>
+  </div>
+</header>
+
+<section>
+  <h2>Status after the fix pass</h2>
+  <div class="callout">
+    <p><b class="done">Fixed in code (design, palette and fonts unchanged):</b> H1–H5, H7, H9, M1–M11, M13–M19, L1–L6, L8, L9. H6 is partly fixed: spelling corrected.</p>
+    <p style="margin:0"><b>Still needs content from the studio:</b></p>
+    <ol>
+      <li><b>H6:</b> real reviews to replace the pre-opening "Island Vibes" quotes (I didn't change people's words beyond spelling).</li>
+      <li><b>H8:</b> real Shizaru photos to replace the stock images (Inferno hero and community, scuba/surf/gym blog covers).</li>
+      <li><b>H7 / M19:</b> a landscape class photo for the Bikram hero and a ≥2560px harbour original. The current crops are the best these files allow.</li>
+      <li><b>M12, L7:</b> unique copy per page instead of repeated paragraphs, and retreat dates, prices and inclusions.</li>
+      <li><b>M8:</b> a high-res or vector posture chart (the current one is a 900px scan; it now opens full-size on tap).</li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <h2>What to fix first</h2>
+  <div class="callout">
+    <ol>
+      <li><b>Blog articles run the full page width</b> (about 150 characters per line). One CSS rule causes this: <code>.wrap</code> overrides every <code>max-w-*</code> class. It also affects every other place that pairs <code>.wrap</code> with a max width. (H1)</li>
+      <li><b>The header logo can't be read.</b> The "Hot Yoga · Hot Pilates" tagline inside the 128px PNG renders about 4px tall. (H2)</li>
+      <li><b>Desktop has no visible navigation</b>, only a hamburger at 1440px, and the footer leaves out About, Blog and Contact. (H3)</li>
+      <li><b>The 404 page is the unbranded Next.js default</b> and offers no way back. (H4)</li>
+      <li><b>Images that don't fit the site:</b> the Bikram hero crop, stock photos on the Inferno page and blog, the retreat badge covering the poster title, and the arch crop that cuts off the wall sign. (H5, H7, H8, M9)</li>
+      <li><b>Content that undermines trust:</b> the "Island Vibes" testimonials were written before opening ("Cant wait for the opening…") and contain typos. (H6)</li>
+    </ol>
+  </div>
+</section>
+
+<nav class="filters" aria-label="Filter findings">
+  <button type="button" data-f="all" aria-pressed="true">All (37)</button>
+  <button type="button" data-f="high" aria-pressed="false">High</button>
+  <button type="button" data-f="medium" aria-pressed="false">Medium</button>
+  <button type="button" data-f="low" aria-pressed="false">Low</button>
+  <button type="button" data-f="mobile" aria-pressed="false">Mobile</button>
+  <button type="button" data-f="image" aria-pressed="false">Images</button>
+  <button type="button" data-f="spacing" aria-pressed="false">Spacing / congestion</button>
+</nav>
+
+<!-- ============================ HIGH ============================ -->
+<section>
+  <h2>High severity</h2>
+  <p class="lede">These break readability, navigation or trust for every visitor.</p>
+
+  <article class="finding has-img" data-sev="high" data-tags="layout">
+    <div class="body">
+      <div class="row"><span class="id">H1</span><span class="sev high">High</span><span class="where">Blog posts · globally wherever <code>.wrap</code> + <code>max-w-*</code></span></div>
+      <h3>Article text spans the whole container (~1250px wide, ~150 characters per line)</h3>
+      <p>The post page sets <code>wrap max-w-[46rem]</code>, <code>wrap max-w-4xl</code> and <code>wrap max-w-5xl</code>, but all of them measure 1344px. <code>.wrap</code> is defined in <code>@layer utilities</code> after Tailwind's utilities, so its <code>max-width: 84rem</code> always wins. Long lines like this are tiring to read, and the cover image runs edge to edge as well.</p>
+      <p class="fix"><b>Fix:</b> define <code>.wrap</code> with <code>@utility wrap { … }</code> or move it into <code>@layer components</code> so <code>max-w-*</code> can override it. Files: <code>app/globals.css:43</code>, <code>app/blog/[slug]/page.tsx:62, 82, 88</code>.</p>
+    </div>
+    <figure><img src="img/article-measure.jpg" alt="Blog article paragraphs spanning the full desktop width" loading="lazy"><figcaption>Post body at 1440px: paragraphs span the full width.</figcaption></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="high" data-tags="image mobile">
+    <div class="body">
+      <div class="row"><span class="id">H2</span><span class="sev high">High</span><span class="where">Header, every page</span></div>
+      <h3>Logo is illegible: the wordmark and tagline are microscopic</h3>
+      <p>The logo is a 500×230 PNG of a monkey, the word "Shizaru" and a tagline, squeezed into a 128×56 box (100×44 on mobile). "Shizaru" ends up about 7–8px tall and the tagline about 4px, so the brand name can't be read in the place that matters most.</p>
+      <p class="fix"><b>Fix:</b> use the monkey mark plus a live-text "Shizaru" in Montserrat (the footer already does this well), or export a horizontal SVG logo without the tagline. Aim for a wordmark at least 14–16px tall. File: <code>components/site-header.tsx:76</code>.</p>
+    </div>
+    <figure><img src="img/logo.jpg" alt="Zoomed header logo with unreadable tagline" loading="lazy"><figcaption>Header logo at 3× zoom.</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="high" data-tags="ux">
+    <div class="body">
+      <div class="row"><span class="id">H3</span><span class="sev high">High</span><span class="where">Header (desktop) · Footer</span></div>
+      <h3>No visible navigation on desktop; the footer hides three key pages</h3>
+      <p>At 1440px the only way to reach About, Bikram, Inferno, Retreats, Blog or Contact is a hamburger icon. Desktop visitors expect visible links, so this hides the site's structure. The footer's "Explore" column deliberately leaves out About, Blog and Contact (<code>components/closing.tsx:8</code>), so a visitor who scrolls to the bottom has no link to Contact either.</p>
+      <p class="fix"><b>Fix:</b> from <code>lg</code> up, show 4–5 inline links (Classes, Retreats, About, Blog, Contact) beside the "Class schedule" pill and keep the hamburger for mobile. List every page in the footer.</p>
+    </div>
+  </article>
+
+  <article class="finding has-img" data-sev="high" data-tags="ux">
+    <div class="body">
+      <div class="row"><span class="id">H4</span><span class="sev high">High</span><span class="where">Any unknown URL</span></div>
+      <h3>404 page is the unstyled Next.js default</h3>
+      <p>A plain "404 | This page could not be found." on pure black, with no brand styling, links or search. People arriving from old WordPress URLs will hit this page.</p>
+      <p class="fix"><b>Fix:</b> add <code>app/not-found.tsx</code> using the site's ink/sand style, with links to Home, Class schedule, Blog and Contact. Also add redirects in <code>next.config.ts</code> for any old WordPress paths that changed.</p>
+    </div>
+    <figure><img src="img/notfound.jpg" alt="Default black 404 page" loading="lazy"><figcaption>/does-not-exist</figcaption></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="high" data-tags="image spacing">
+    <div class="body">
+      <div class="row"><span class="id">H5</span><span class="sev high">High</span><span class="where">Retreats &amp; Events · retreat cards</span></div>
+      <h3>"5 DAYS" badge covers the poster's title; the poster card doesn't match the other two</h3>
+      <p>The sand day-badge (<code>top-4 left-4</code>) sits right on top of "Bikram Yoga Revival Week", so the poster reads "…ikram Yoga Revival Week". The poster uses <code>object-contain</code> with dark letterbox bars while the other two cards fill the frame, and its body text is too small to read at card size.</p>
+      <p class="fix"><b>Fix:</b> move the badge to the bottom-right of the image or into the card body. Use a proper photo for the card and link the poster as a "View flyer" lightbox. File: <code>app/retreats-and-events/page.tsx:123</code>.</p>
+    </div>
+    <figure><img src="img/retreat-badge.jpg" alt="Day badge overlapping the retreat poster title" loading="lazy"><figcaption>Badge over poster title.</figcaption></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="high" data-tags="content spacing">
+    <div class="body">
+      <div class="row"><span class="id">H6</span><span class="sev high">High</span><span class="where">Home · Island Vibes</span></div>
+      <h3>"Testimonials" were written before opening, with typos</h3>
+      <p>The quotes include "Cant wait for the opening, Nusa Lembongan needs Hot Yoga", "I practices Inferno Hot Pilates", "Los Vagas" and "Wanna teach". On a studio that's now open, these read as dated or made-up social proof. The tilted cards also differ in height ("Cool" is mostly empty), which looks uneven, and the background sunburst overlaps the last card.</p>
+      <p class="fix"><b>Fix:</b> replace with 3–4 real Google/Instagram reviews (name, date, source), fix the spelling, and give the cards equal heights (<code>h-full</code>, fixed rotation per card). File: <code>lib/site.ts:75</code>.</p>
+    </div>
+    <figure><img src="img/island-vibes.jpg" alt="Island Vibes cards with uneven heights" loading="lazy"><figcaption>Uneven, pre-opening quotes.</figcaption></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="high" data-tags="image">
+    <div class="body">
+      <div class="row"><span class="id">H7</span><span class="sev high">High</span><span class="where">Bikram page · hero</span></div>
+      <h3>Hero is a bad crop: a portrait photo forced into a wide banner</h3>
+      <p><code>bikram-structured.webp</code> is portrait (3:4), but the hero is about 2:1, so <code>object-cover</code> leaves an extreme close-up of thighs and an upside-down face. The same photo is used again in step 02 of the timeline just below.</p>
+      <p class="fix"><b>Fix:</b> shoot or pick a landscape class photo (the whole room, or a student in standing bow). If you keep this photo, use a split hero with the portrait in a column. File: <code>app/authentic-bikram-beginners-yoga/page.tsx:71</code>.</p>
+    </div>
+    <figure><img src="img/bikram-hero-crop.jpg" alt="Bikram hero showing an awkward close-up crop" loading="lazy"><figcaption>Bikram hero at 1440px.</figcaption></figure>
+  </article>
+
+  <article class="finding" data-sev="high" data-tags="image">
+    <div class="body">
+      <div class="row"><span class="id">H8</span><span class="sev high">High</span><span class="where">Inferno page · Blog</span></div>
+      <h3>Stock photography that isn't Shizaru</h3>
+      <p>The Inferno hero (a woman with a towel against a brick wall) and "Power of Community" (gym with pink mats and red tops) are generic stock photos and don't match the white studio shown everywhere else. Blog cards use a scuba diver, a surfer in a barrel and gym stock. Next to the real studio photos, they lower trust and make the site feel templated.</p>
+      <p class="fix"><b>Fix:</b> use real Shizaru class photos (the Bikram step photos and retreat interiors prove they exist). For blog thumbnails, use island photos taken by the studio.</p>
+    </div>
+  </article>
+
+  <article class="finding" data-sev="high" data-tags="ux">
+    <div class="body">
+      <div class="row"><span class="id">H9</span><span class="sev high">High</span><span class="where">Bikram, Inferno, Retreats</span></div>
+      <h3>CTAs with different labels lead to the same place, and some "Book" CTAs go nowhere near booking</h3>
+      <ul>
+        <li>Bikram hero: "Class schedule" and "Book a session" both open the same booking URL.</li>
+        <li>Inferno and Retreats heroes: "Book a session" goes to <code>/contact</code>, not booking.</li>
+        <li>All three retreat cards ("5 Day Intensive", "7 Day Retreat", "I'm ready") go to the generic contact form, with no dates, price or what's included.</li>
+        <li>"View our prices" on inner pages jumps to <code>/#prices</code> on the homepage, losing the visitor's place.</li>
+      </ul>
+      <p class="fix"><b>Fix:</b> give each page one primary action (Book on the booking platform) and one secondary. Give retreats a detail view or at least dates, a price and a pre-filled enquiry (<code>/contact-shizaru?subject=Lembongan%20Reset</code>).</p>
+    </div>
+  </article>
+</section>
+
+<!-- ============================ MEDIUM ============================ -->
+<section>
+  <h2>Medium severity: alignment, spacing, congestion, imagery</h2>
+  <p class="lede">These make the design look unfinished or crowded.</p>
+
+  <article class="finding has-img" data-sev="medium" data-tags="spacing layout">
+    <div class="body">
+      <div class="row"><span class="id">M1</span><span class="sev medium">Medium</span><span class="where">About · studio section</span></div>
+      <h3>Steam motif runs into the paragraph text</h3>
+      <p>The absolutely positioned <code>Steam</code> (<code>top-10 right-6 md:right-16</code>) sits behind "a space / breath, and", and the wisps cut through the letters.</p>
+      <p class="fix"><b>Fix:</b> move it outside the text column (e.g. <code>-right-10 top-0</code> on <code>lg</code>) or hide it below <code>xl</code>. File: <code>app/about/page.tsx:109</code>.</p>
+    </div>
+    <figure><img src="img/steam-collision.jpg" alt="Steam lines overlapping paragraph text" loading="lazy"></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="medium" data-tags="spacing layout">
+    <div class="body">
+      <div class="row"><span class="id">M2</span><span class="sev medium">Medium</span><span class="where">Bikram, Inferno, Retreats · "Body, Mind, Spirit and Soul" band</span></div>
+      <h3>Wave lines run through the sentence; buttons stack at different widths</h3>
+      <p>The 5-row <code>Waves</code> at <code>bottom-0 h-20</code> overlap "Join us and experience the shift…". On desktop the two CTAs wrap into a right-aligned stack of unequal widths with ragged left edges, which looks accidental.</p>
+      <p class="fix"><b>Fix:</b> add bottom padding equal to the wave height (<code>pb-24</code>) or shorten the waves to <code>h-10</code>. Put the CTAs in a row under the copy, or use a fixed-width column with <code>w-full</code> buttons. File: <code>components/retreats-callout.tsx:9</code>.</p>
+    </div>
+    <figure><img src="img/waves-through-text.jpg" alt="Wave lines crossing the paragraph" loading="lazy"><figcaption></figcaption><img src="img/callout-buttons.jpg" alt="Two stacked buttons of unequal width" loading="lazy" style="margin-top:8px;max-width:320px"></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="medium" data-tags="spacing">
+    <div class="body">
+      <div class="row"><span class="id">M3</span><span class="sev medium">Medium</span><span class="where">Home · Retreats teaser</span></div>
+      <h3>Waves motif crosses the circular photo and its offset ring</h3>
+      <p>The sun-circle photo already has a ring with a 14px offset. The 4-row wave block placed at <code>-bottom-6 -left-4</code> crosses both the ring and the photo edge, which reads as a mistake rather than layering. A frangipani also floats over the heading on the right.</p>
+      <p class="fix"><b>Fix:</b> keep one ornament per composition: either drop the waves or put them entirely below the circle (<code>-bottom-12</code>, under the ring). File: <code>components/experiences.tsx:106</code>.</p>
+    </div>
+    <figure><img src="img/retreat-ring-waves.jpg" alt="Waves crossing the circular sunset photo ring" loading="lazy"></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="medium" data-tags="mobile spacing">
+    <div class="body">
+      <div class="row"><span class="id">M4</span><span class="sev medium">Medium</span><span class="where">Home · Class Schedule band (mobile)</span></div>
+      <h3>Spinning sunburst sits behind the "Schedule" heading</h3>
+      <p>On a 390px screen the <code>size-80</code> sunburst at <code>-top-24 -right-24</code> lands behind the heading, so its rays (15% ink) cross "Schedule" and the arrow button, and it keeps rotating.</p>
+      <p class="fix"><b>Fix:</b> on mobile, shrink it to <code>size-48</code> and push it further off-canvas, or hide it below <code>md</code>. File: <code>components/schedule-pricing.tsx:11</code>.</p>
+    </div>
+    <figure><img src="img/m-schedule.jpg" alt="Sunburst rays behind the Class Schedule heading on mobile" loading="lazy"></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="medium" data-tags="layout">
+    <div class="body">
+      <div class="row"><span class="id">M5</span><span class="sev medium">Medium</span><span class="where">Inferno · benefits grid</span></div>
+      <h3>Tile titles don't line up across the row; the CTA tile is half-empty</h3>
+      <p>Each tile uses <code>justify-between</code>, so titles sink or rise with the copy length ("Afterburn Effect" vs "Detox &amp; Circulation" are 26px apart). The sixth tile holds just a sunburst and a button floating in empty space.</p>
+      <p class="fix"><b>Fix:</b> use a fixed gap (<code>number → mt-8 → title</code>) instead of <code>justify-between</code>. Make the CTA tile a strong sand block with a one-line hook, or remove it and put the CTA under the grid. File: <code>app/inferno-hot-pilates/page.tsx:80</code>.</p>
+    </div>
+    <figure><img src="img/inferno-tiles.jpg" alt="Benefit tiles with misaligned titles" loading="lazy"></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="medium" data-tags="layout">
+    <div class="body">
+      <div class="row"><span class="id">M6</span><span class="sev medium">Medium</span><span class="where">Inferno · "Why practice" heading</span></div>
+      <h3>Highlighted phrase breaks across lines</h3>
+      <p>"Why Practice Hot Pilates <b>at</b> / <b>Shizaru?</b>" leaves "at" stranded at the end of line one, splitting the gold highlight.</p>
+      <p class="fix"><b>Fix:</b> add <code>text-balance</code> to the h2 and <code>whitespace-nowrap</code> on the highlighted span. Apply the same to all two-tone headings. File: <code>app/inferno-hot-pilates/page.tsx:65</code>.</p>
+    </div>
+    <figure><img src="img/inferno-orphan.jpg" alt="Heading with orphaned word" loading="lazy"></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="medium" data-tags="spacing layout">
+    <div class="body">
+      <div class="row"><span class="id">M7</span><span class="sev medium">Medium</span><span class="where">Bikram · timeline</span></div>
+      <h3>Timeline is mostly empty space; number badges float away from their headings</h3>
+      <p>Each step is a 448×597 arch plus a short paragraph in the other column, with <code>pb-24</code> between steps. Half of every row is blank and the page is 5,700px tall on desktop and 7,000px on mobile. The 01–05 badges are pinned to the top of the image while the text is vertically centred, so the number sits about 150px above its heading.</p>
+      <p class="fix"><b>Fix:</b> use smaller images (<code>max-w-xs</code>, 4:5), align the text to the top (<code>self-start</code>), and put the number inline with the h3. On mobile, consider a 2-column card grid instead of the vertical line.</p>
+    </div>
+    <figure><img src="img/bikram-timeline.jpg" alt="Bikram timeline step with large empty area" loading="lazy"></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="medium" data-tags="image mobile">
+    <div class="body">
+      <div class="row"><span class="id">M8</span><span class="sev medium">Medium</span><span class="where">Home + Bikram · pose chart</span></div>
+      <h3>Pose chart is low-res, cropped by a 1.18× zoom, and unreadable on mobile</h3>
+      <p>The chart is a 900×600 scan with JPEG artefacts. On the homepage it's scaled 118% inside its frame (<code>scale-[1.18]</code>), which crops the edges. On mobile each of the 26 figures is about 20px tall. In the Bikram page's dark band it sits in a white box with uneven padding (more white at the bottom).</p>
+      <p class="fix"><b>Fix:</b> recreate the chart as an SVG or a high-res PNG (≥1800px), remove the scale, and on mobile make it tappable to open full-screen. File: <code>components/experiences.tsx:47</code>.</p>
+    </div>
+    <figure><img src="img/m-posechart.jpg" alt="Pose chart on mobile, too small to read" loading="lazy"><figcaption>Mobile, 390px.</figcaption></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="medium" data-tags="image mobile">
+    <div class="body">
+      <div class="row"><span class="id">M9</span><span class="sev medium">Medium</span><span class="where">Home · pricing · studio video</span></div>
+      <h3>Arch crop cuts off the "Shizaru" wall sign; on mobile the video pushes prices down a whole screen</h3>
+      <p>The poster frame shows the painted wall sign, but the round top of the arch slices through "Shizaru". The clip is soft, upscaled phone footage. On mobile the 3:4 arch is about 470px tall and comes <em>before</em> the prices, so visitors scroll a full screen of blurry video to reach "Pricing Options".</p>
+      <p class="fix"><b>Fix:</b> on mobile, put pricing first (<code>order-2</code> on the video) or reduce it to a 1:1 thumbnail. Pick a poster frame where the sign sits fully inside the arch. File: <code>components/schedule-pricing.tsx:37</code>.</p>
+    </div>
+    <figure><img src="img/m-video.jpg" alt="Tall arch video filling the mobile screen before prices" loading="lazy"></figure>
+  </article>
+
+  <article class="finding" data-sev="medium" data-tags="ux">
+    <div class="body">
+      <div class="row"><span class="id">M10</span><span class="sev medium">Medium</span><span class="where">Home · pricing tickets</span></div>
+      <h3>One ticket is highlighted with no reason given; small labels are faint</h3>
+      <p>"Monthly unlimited" is filled with sand but has no "Best value" or "Most popular" label, so the emphasis is unexplained. The "IDR" prefix is 12px at 60% opacity. The ticket notches look like black blobs between dark cards. On mobile, six tickets in one column make a long scroll.</p>
+      <p class="fix"><b>Fix:</b> add a small badge to the highlighted pass, raise the IDR label to at least 80% opacity, and use <code>grid-cols-2</code> on mobile with smaller padding. File: <code>components/schedule-pricing.tsx:59</code>.</p>
+    </div>
+  </article>
+
+  <article class="finding has-img" data-sev="medium" data-tags="image">
+    <div class="body">
+      <div class="row"><span class="id">M11</span><span class="sev medium">Medium</span><span class="where">Home + About · Four monkeys</span></div>
+      <h3>All four "wise monkeys" use the same logo monkey</h3>
+      <p>"See no evil", "Hear no evil" and "Speak no evil" should cover their eyes, ears and mouth, but all four show the same heart-hands Shizaru monkey, three of them greyed out. The story the band tells doesn't come across.</p>
+      <p class="fix"><b>Fix:</b> commission three simple pose variants in the same line style, or swap them for icons (eye, ear, mouth crossed out) with the Shizaru monkey highlighted last.</p>
+    </div>
+    <figure><img src="img/four-monkeys.jpg" alt="Four identical monkey icons" loading="lazy"></figure>
+  </article>
+
+  <article class="finding" data-sev="medium" data-tags="spacing content">
+    <div class="body">
+      <div class="row"><span class="id">M12</span><span class="sev medium">Medium</span><span class="where">Site-wide</span></div>
+      <h3>Repeated content and images make the site feel padded</h3>
+      <ul>
+        <li>The list of practices appears <b>three times</b> on the homepage alone (marquee, About pills) and again on About.</li>
+        <li>The founder paragraph ("founded by a group of yogis…") is copied word for word on Home and About.</li>
+        <li>The Inferno "community" paragraph is copied word for word on Home and the Inferno page.</li>
+        <li>The "Body, Mind, Spirit and Soul" retreats band closes three different pages, including the class pages.</li>
+        <li>Photos reused: Jungutbatu aerial 3×, harbour 2×, sunset 2×, pose chart 2×, studio wall 2×, Bikram forward-fold 2× on the same page.</li>
+      </ul>
+      <p class="fix"><b>Fix:</b> give each page its own closing section (Bikram → first-class tips, Inferno → class structure, About → team). Keep each photo to one page.</p>
+    </div>
+  </article>
+
+  <article class="finding" data-sev="medium" data-tags="spacing ux">
+    <div class="body">
+      <div class="row"><span class="id">M13</span><span class="sev medium">Medium</span><span class="where">All inner pages · hero</span></div>
+      <h3>Inner-page heroes are 78% of the screen with the headline at the bottom, leaving about 60% as empty photo</h3>
+      <p>This works on the homepage but repeats on all six inner pages. The About hero is a hazy, dark photo with little detail. On Contact, the form (the page's main job) only starts below a full-screen hero.</p>
+      <p class="fix"><b>Fix:</b> cap inner heroes at about <code>min-h-[460px] lg:min-h-[56svh]</code>. On Contact, use a compact header and put the form and details above the fold. File: <code>components/page-hero.tsx:17</code>.</p>
+    </div>
+  </article>
+
+  <article class="finding has-img" data-sev="medium" data-tags="layout image">
+    <div class="body">
+      <div class="row"><span class="id">M14</span><span class="sev medium">Medium</span><span class="where">Blog index</span></div>
+      <h3>Card grid changes rhythm halfway; thumbnails are soft</h3>
+      <p>One featured card, then a row of 3, then a row of 4 with smaller titles, so the same kind of card appears in three sizes. The last post has no image and falls back to a monkey on black. Two thumbnails come from 612px sources, which look soft on retina screens. In the "Why explore this blog?" grid, icons differ in size and weight (the steam icon is almost invisible).</p>
+      <p class="fix"><b>Fix:</b> use a consistent 3-column grid (a gap in the last row is fine), give every post a real cover, and use the same icon size and stroke throughout. Files: <code>app/blog/page.tsx:42</code>, <code>components/post-card.tsx</code>.</p>
+    </div>
+    <figure><img src="img/blog-grid.jpg" alt="Blog grid with mixed card sizes" loading="lazy"></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="medium" data-tags="layout">
+    <div class="body">
+      <div class="row"><span class="id">M15</span><span class="sev medium">Medium</span><span class="where">Contact · form</span></div>
+      <h3>Form fields don't line up and are hard to scan</h3>
+      <p>The Subject <code>select</code> underline sits about 5px higher than the Email underline beside it. Fields are bare underlines with no placeholder or fill, so the empty form reads as a set of lines. Labels are 11px uppercase with 0.25em tracking. The two submit buttons (WhatsApp, Email) carry equal weight even though WhatsApp is clearly preferred.</p>
+      <p class="fix"><b>Fix:</b> give all controls the same height (<code>h-11</code>) with <code>appearance-none</code> on the select. Use 13px sentence-case labels and a subtle fill (<code>bg-white/60</code>). Make WhatsApp primary and email a text link. File: <code>components/contact-form.tsx:11</code>.</p>
+    </div>
+    <figure><img src="img/contact-form.jpg" alt="Contact form with misaligned select underline" loading="lazy"></figure>
+  </article>
+
+  <article class="finding has-img" data-sev="medium" data-tags="mobile spacing">
+    <div class="body">
+      <div class="row"><span class="id">M16</span><span class="sev medium">Medium</span><span class="where">Contact · map + details</span></div>
+      <h3>The map pill covers Google's controls; contact details repeat three times</h3>
+      <p>The custom "Open in Google Maps" pill covers Google's own bottom-left controls, while Google's "Open in Maps" button already sits top-left. The address, email and phone appear in "Find us on the island", then in the map, then in the footer just below, one after another on mobile.</p>
+      <p class="fix"><b>Fix:</b> move the pill to the bottom-right or drop it. On the contact page, either hide the footer's Visit/Talk columns or merge "Find us" into the map section. File: <code>app/contact-shizaru/page.tsx:173</code>.</p>
+    </div>
+    <figure><img src="img/m-map.jpg" alt="Custom map button overlapping Google map controls on mobile" loading="lazy"></figure>
+  </article>
+
+  <article class="finding" data-sev="medium" data-tags="layout">
+    <div class="body">
+      <div class="row"><span class="id">M17</span><span class="sev medium">Medium</span><span class="where">Contact · header</span></div>
+      <h3>Header behaves differently on Contact only</h3>
+      <p><code>solid = … || pathname === links.contact</code> forces a solid bar on Contact because "it has no dark photo", but Contact now has the same photo hero as the other pages. The header looks different on this one page, and the bar covers the top 80px of the hero image.</p>
+      <p class="fix"><b>Fix:</b> remove the Contact exception. File: <code>components/site-header.tsx:61</code>.</p>
+    </div>
+  </article>
+
+  <article class="finding" data-sev="medium" data-tags="mobile spacing">
+    <div class="body">
+      <div class="row"><span class="id">M18</span><span class="sev medium">Medium</span><span class="where">Site-wide · floating WhatsApp</span></div>
+      <h3>Floating WhatsApp button covers content on every screen</h3>
+      <p>The 56px button at <code>right-4 bottom-4</code> regularly sits over headings, card corners and pricing tickets, especially at 390px. With the header's "Class schedule" pill and the page CTAs, three calls to action compete in every viewport.</p>
+      <p class="fix"><b>Fix:</b> shrink it to 48px and add a 1px light ring so it separates from photos. Hide it while the header menu is open and on Contact (which already has WhatsApp buttons). Add <code>pb-20</code> to the last section on mobile.</p>
+    </div>
+  </article>
+
+  <article class="finding has-img" data-sev="medium" data-tags="image spacing">
+    <div class="body">
+      <div class="row"><span class="id">M19</span><span class="sev medium">Medium</span><span class="where">Home · hero</span></div>
+      <h3>Hero photo is upscaled, and the bottom-right corner is crowded</h3>
+      <p>The harbour photo is only 1600×1200 but fills a 1440px-wide (2880px on retina) hero, so it looks soft. The rotating monkey stamp and the WhatsApp button stack in the same bottom-right corner. "Studio" in sand sits over busy white boats, which weakens contrast on that word.</p>
+      <p class="fix"><b>Fix:</b> use an original of at least 2560px, nudge <code>object-position</code> so calmer water sits behind the headline, and move the stamp up (<code>lg:items-center</code>) or drop it. File: <code>components/hero.tsx</code>.</p>
+    </div>
+    <figure><img src="img/hero-soft.jpg" alt="Homepage hero at desktop" loading="lazy"></figure>
+  </article>
+</section>
+
+<!-- ============================ LOW ============================ -->
+<section>
+  <h2>Low severity: polish, copy, accessibility, SEO</h2>
+
+  <article class="finding" data-sev="low" data-tags="layout">
+    <div class="body">
+      <div class="row"><span class="id">L1</span><span class="sev low">Low</span><span class="where">Home, About, Blog, Posts</span></div>
+      <h3>Decorative icons are too faint to register</h3>
+      <p>The sunburst beside the Bikram quote, the sunburst bullets in the About list, the steam icon in the blog grid and the sun icon in post metadata are 16–24px with a 1–1.5px stroke in light sand. They look like smudges.</p>
+      <p class="fix"><b>Fix:</b> use <code>text-sand-deep</code> and at least a 2px stroke at small sizes, or remove them.</p>
+    </div>
+  </article>
+
+  <article class="finding" data-sev="low" data-tags="content">
+    <div class="body">
+      <div class="row"><span class="id">L2</span><span class="sev low">Low</span><span class="where">Copy</span></div>
+      <h3>Spelling and grammar</h3>
+      <ul>
+        <li>"Bikram Choudry" → <b>Choudhury</b> (Home, Bikram)</li>
+        <li>"Gabi Walters" (Home) vs "Gabriela Walters" (Inferno): pick one</li>
+        <li>About intro opens with a fragment: "With morning and afternoon yoga and Pilates classes scheduled throughout the week."</li>
+        <li>"Follow us in social media" → "on social media"; "There's always rules…" → "There are always rules…"</li>
+        <li>"Only one GIVE it a GO per person" mixed casing; "26n2" needs explaining for newcomers</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="finding" data-sev="low" data-tags="mobile">
+    <div class="body">
+      <div class="row"><span class="id">L3</span><span class="sev low">Low</span><span class="where">Footer · post back-link</span></div>
+      <h3>Tiny text and tap targets</h3>
+      <p>The footer tagline "Hot Yoga · Hot Pilates" is 9.6px. Footer "Explore" links are 17px tall, "Designed by" is 15px, and the "← Blog Shizaru" link is 16px tall, all below the 24px minimum target size (WCAG 2.5.8).</p>
+      <p class="fix"><b>Fix:</b> add <code>py-1.5</code> to footer links, make the tagline at least 11px, and give the back link <code>min-h-11 inline-flex items-center</code>.</p>
+    </div>
+  </article>
+
+  <article class="finding" data-sev="low" data-tags="image">
+    <div class="body">
+      <div class="row"><span class="id">L4</span><span class="sev low">Low</span><span class="where">Bikram, Blog</span></div>
+      <h3>Weak or keyword-stuffed alt text</h3>
+      <p>Examples: "Healing And Balance", "The Role of Heating in Healing", "Consistent Therapeutic Practice", and blog alts like "hot yoga Nusa Lembongan" on a sunset photo or "yoga for divers Nusa Lembongan" on a scuba photo. Alt text should describe what the photo shows.</p>
+    </div>
+  </article>
+
+  <article class="finding" data-sev="low" data-tags="seo">
+    <div class="body">
+      <div class="row"><span class="id">L5</span><span class="sev low">Low</span><span class="where">Metadata</span></div>
+      <h3>SEO and semantics gaps</h3>
+      <ul>
+        <li>No <code>&lt;link rel="canonical"&gt;</code> on any page. Add <code>alternates: { canonical: "/…" }</code>.</li>
+        <li>Every page shares the same OG image: the 500×500 logo. Social cards need 1200×630 (use <code>opengraph-image.tsx</code> per route).</li>
+        <li>The homepage h1's accessible name reads "Hot Yoga Studio<b>on</b> Nusa Lembongan" because block spans have no space between them.</li>
+        <li>Blog posts jump from h2 to h4 (heading order 1-2-2-4).</li>
+        <li>No sitemap.xml / robots.txt (<code>app/sitemap.ts</code>, <code>app/robots.ts</code>).</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="finding" data-sev="low" data-tags="spacing">
+    <div class="body">
+      <div class="row"><span class="id">L6</span><span class="sev low">Low</span><span class="where">Home</span></div>
+      <h3>Too many things moving at once</h3>
+      <p>A rotating stamp, the scrolling marquee, a rotating sunburst on the Schedule band and the pulsing steam all animate within the first two screens. Each is fine on its own, but together they make the page feel busy. (Reduced-motion is respected.)</p>
+      <p class="fix"><b>Fix:</b> keep the marquee and make the other motifs static.</p>
+    </div>
+  </article>
+
+  <article class="finding" data-sev="low" data-tags="ux content">
+    <div class="body">
+      <div class="row"><span class="id">L7</span><span class="sev low">Low</span><span class="where">Retreats</span></div>
+      <h3>Retreat cards have no dates, prices or "what's included"</h3>
+      <p>Only the poster mentions a price ($1,750 USD), in tiny text baked into the image. "Lembongan Reset" and "Heat, Heal, Repeat" show empty studio interiors with no people, so they don't sell the experience.</p>
+    </div>
+  </article>
+
+  <article class="finding" data-sev="low" data-tags="layout">
+    <div class="body">
+      <div class="row"><span class="id">L8</span><span class="sev low">Low</span><span class="where">Bikram · "The Therapeutic Power" heading</span></div>
+      <h3>Wave ornament floats alone at the right edge</h3>
+      <p>A 3-row wave block fills the right four columns next to the heading, bottom-aligned, with nothing else around it. It reads as leftover space rather than a deliberate accent.</p>
+      <p class="fix"><b>Fix:</b> drop it, or place a short wave under the heading as on the Home "About us" section. File: <code>app/authentic-bikram-beginners-yoga/page.tsx:92</code>.</p>
+    </div>
+  </article>
+
+  <article class="finding" data-sev="low" data-tags="image">
+    <div class="body">
+      <div class="row"><span class="id">L9</span><span class="sev low">Low</span><span class="where">Home · hero</span></div>
+      <h3>The hero's <code>quality={80}</code> had no effect <span class="done">· fixed</span></h3>
+      <p>Next.js 16 only allows <code>qualities: [75]</code> by default, so 80 was silently served as 75. The prop has been removed and <code>qualities: [75]</code> is now set explicitly.</p>
+    </div>
+  </article>
+</section>
+
+<!-- ============================ OPTIMIZATION ============================ -->
+<section>
+  <h2>Vercel storage optimization (applied)</h2>
+  <p class="lede">All media was re-encoded at the size it's actually displayed. The site builds and renders the same; no broken images, and the video autoplays. Originals are backed up in <code>D:\40 projects\myshizaru-original-assets\</code>.</p>
+
+  <div class="stats">
+    <div class="stat ok"><b>−62%</b><span>public/ 9.6 MB → 3.7 MB</span></div>
+    <div class="stat ok"><b>−66%</b><span>Photos 7.5 MB → 2.5 MB</span></div>
+    <div class="stat ok"><b>−50%</b><span>Video 2.1 MB → 1.0 MB</span></div>
+    <div class="stat ok"><b>−85%</b><span>Brand PNGs + icon 355 KB → 53 KB</span></div>
+  </div>
+
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>File</th><th>Change</th><th class="num">Before</th><th class="num">After</th></tr></thead>
+    <tbody>
+      <tr><td>pages/inferno-heat</td><td>4995×3330 → 2000px, WebP q76</td><td class="num">785 KB</td><td class="num">59 KB</td></tr>
+      <tr><td>pages/retreat-revival-week</td><td>WebP q76</td><td class="num">706 KB</td><td class="num">321 KB</td></tr>
+      <tr><td>pages/retreat-heat-heal-repeat</td><td>2560 → 2000px</td><td class="num">603 KB</td><td class="num">189 KB</td></tr>
+      <tr><td>blog/retreat-ready…</td><td>2560 → 2000px</td><td class="num">501 KB</td><td class="num">198 KB</td></tr>
+      <tr><td>pages/retreat-lembongan-reset</td><td>2560 → 2000px</td><td class="num">423 KB</td><td class="num">131 KB</td></tr>
+      <tr><td>blog/sweat-sea-stillness…</td><td>2560 → 2000px</td><td class="num">384 KB</td><td class="num">151 KB</td></tr>
+      <tr><td>blog/a-week-of-wellness…</td><td>2560 → 2000px</td><td class="num">375 KB</td><td class="num">123 KB</td></tr>
+      <tr><td>pages/inferno-community</td><td>5760×3840 → 2000px</td><td class="num">339 KB</td><td class="num">77 KB</td></tr>
+      <tr><td>pages/bikram-* (5 files)</td><td>2560 → 2000px</td><td class="num">1,381 KB</td><td class="num">405 KB</td></tr>
+      <tr><td>nusa-lembongan-harbour .jpg → .webp</td><td>format change</td><td class="num">264 KB</td><td class="num">115 KB</td></tr>
+      <tr><td>studio-poster, studio-wall .jpg → .webp</td><td>format change</td><td class="num">271 KB</td><td class="num">124 KB</td></tr>
+      <tr><td>2 blog .jpg → .webp</td><td>format change</td><td class="num">277 KB</td><td class="num">94 KB</td></tr>
+      <tr><td>remaining 6 photos</td><td>WebP q76</td><td class="num">1,000 KB</td><td class="num">545 KB</td></tr>
+      <tr><td>welcome-at-shizaru.mp4</td><td>1080p → 540×960, 24fps, H.264 CRF 30, <b>audio track removed</b> (always muted), faststart</td><td class="num">2,096 KB</td><td class="num">1,037 KB</td></tr>
+      <tr><td>brand/monkey.png</td><td>500 → 320px, palette PNG</td><td class="num">109 KB</td><td class="num">16 KB</td></tr>
+      <tr><td>brand/whatsapp.png</td><td>500 → 112px (shown at 56px)</td><td class="num">74 KB</td><td class="num">2 KB</td></tr>
+      <tr><td>brand/logo-horizontal.png</td><td>500 → 320px</td><td class="num">52 KB</td><td class="num">9 KB</td></tr>
+      <tr><td>brand/logo-vertical.png</td><td>palette PNG</td><td class="num">66 KB</td><td class="num">20 KB</td></tr>
+      <tr><td>app/icon.png</td><td>300 → 192px, palette PNG</td><td class="num">54 KB</td><td class="num">6 KB</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 style="margin-top:28px">Code and config changes</h3>
+  <ul>
+    <li><code>next.config.ts</code>: <code>images</code> now uses <code>formats: ["image/webp"]</code>, five <code>deviceSizes</code> (640–1920) instead of eight up to 3840, four <code>imageSizes</code>, <code>qualities: [75]</code> and <code>minimumCacheTTL</code> of 7 days. Fewer size and format variants means fewer image transformations and less cache storage on Vercel.</li>
+    <li>Updated references for the five files converted from <code>.jpg</code> to <code>.webp</code> in <code>components/hero.tsx</code>, <code>components/studio-video.tsx</code>, <code>app/contact-shizaru/page.tsx</code> and <code>lib/posts.json</code>.</li>
+    <li>Removed the ineffective <code>quality={80}</code> from the hero.</li>
+    <li>Added <code>.vercelignore</code> so <code>audit-report/</code>, README, AGENTS.md and tsbuildinfo are never uploaded.</li>
+  </ul>
+
+  <h3 style="margin-top:20px">Further savings if needed</h3>
+  <ul>
+    <li>Host the studio video on Vercel Blob or a video CDN (Mux, Cloudflare Stream) instead of <code>public/</code>. It's now the largest file (1 MB).</li>
+    <li>Replace <code>retreat-revival-week</code> (a 321 KB text-heavy poster) with a photo; serve the poster as a PDF link.</li>
+    <li>Commit <code>public/media</code> with Git LFS, or keep originals out of git entirely, so the repo history doesn't grow when photos are swapped.</li>
+  </ul>
+</section>
+
+<footer class="end">
+  Evidence screenshots come from the production build at 1440×900 and 390×844 and are stored in <code>audit-report/img/</code>. Line references are to the source as audited. Severity reflects impact on readability, navigation and trust, not effort to fix.
+</footer>
+</div>
+
+<script>
+  (function () {
+    var buttons = document.querySelectorAll('.filters button');
+    var cards = document.querySelectorAll('.finding');
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var f = btn.getAttribute('data-f');
+        buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+        cards.forEach(function (c) {
+          var show = f === 'all' || c.getAttribute('data-sev') === f || (' ' + c.getAttribute('data-tags') + ' ').indexOf(' ' + f + ' ') > -1;
+          c.classList.toggle('hidden', !show);
+        });
+      });
+    });
+  })();
+</script>
+</body>
+</html>
